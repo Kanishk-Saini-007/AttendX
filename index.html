@@ -240,6 +240,17 @@
             value="3"
             required
         /></label>
+        <label
+          >Own target % (optional)<input
+            id="subject-target"
+            type="number"
+            min="1"
+            max="100"
+            step="1"
+            placeholder="Follows the page target"
+            aria-describedby="target-hint"
+        /></label>
+        <p id="target-hint" class="muted">Leave empty to follow the page target. Set it when a lab needs a different percentage than a theory course.</p>
         <p id="form-error" class="error" role="alert"></p>
         <button class="primary" type="submit">Save subject ↗</button>
       </form>

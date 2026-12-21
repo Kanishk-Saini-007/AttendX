@@ -25,6 +25,7 @@ let state = {
       total: 30,
       weekly: 4,
       skips: 1,
+      target: null,
     },
     {
       id: "sample-2",
@@ -33,6 +34,7 @@ let state = {
       total: 21,
       weekly: 3,
       skips: 1,
+      target: null,
     },
     {
       id: "sample-3",
@@ -41,6 +43,7 @@ let state = {
       total: 19,
       weekly: 4,
       skips: 0,
+      target: null,
     },
   ],
 };
@@ -75,6 +78,11 @@ function validate(d) {
       s.name.length > 60 ||
       !validCounts(s.attended, s.total) ||
       s.total > 100000 ||
+      !(
+        s.target === undefined ||
+        s.target === null ||
+        (Number.isInteger(s.target) && s.target >= 1 && s.target <= 100)
+      ) ||
       !Number.isInteger(s.weekly) ||
       s.weekly < 0 ||
       s.weekly > 30 ||
@@ -91,6 +99,7 @@ function validate(d) {
       total: s.total,
       weekly: s.weekly,
       skips: s.skips,
+      target: s.target === undefined || s.target === null ? null : s.target,
     };
   });
   return {
@@ -141,8 +150,10 @@ function toast(text, canUndo = false) {
     };
   timer = setTimeout(() => ($("#toast").hidden = true), 10000);
 }
+const targetOf = (s) => (s && s.target ? s.target : state.target);
 function card(s) {
-  const m = summary(s.attended, s.total, state.target),
+  const t = targetOf(s),
+    m = summary(s.attended, s.total, t),
     labels = {
       safe: "Safe",
       warning: "Tight buffer",
@@ -154,8 +165,8 @@ function card(s) {
     : m.recovery === Infinity
       ? "A 100% target cannot be recovered after a missed class."
       : m.recovery
-        ? `<strong>Attend ${m.recovery} in a row</strong> to reach ${state.target}%.`
-        : `<strong>${m.misses} ${m.misses === 1 ? "class" : "classes"} you can miss</strong> while staying at or above ${state.target}%.`;
+        ? `<strong>Attend ${m.recovery} in a row</strong> to reach ${t}%.`
+        : `<strong>${m.misses} ${m.misses === 1 ? "class" : "classes"} you can miss</strong> while staying at or above ${t}%.`;
   return `<article class="subject-card ${m.status}" data-id="${esc(s.id)}"><div class="card-top"><span class="subject-code">${esc(
     s.name
       .split(/\s+/)
@@ -163,7 +174,7 @@ function card(s) {
       .slice(0, 2)
       .join("")
       .toUpperCase(),
-  )}</span><span class="status">${labels[m.status]}</span></div><h3>${esc(s.name)}</h3><div class="attendance-num">${m.percent === null ? "–" : m.percent.toFixed(1)}<small>${s.total ? "%" : ""}</small></div><p class="class-count">${s.attended} attended / ${s.total} held</p><div class="meter" role="img" aria-label="${pct(m.percent)}; target ${state.target}%"><div class="meter-fill" style="width:${m.percent || 0}%"></div></div><p class="buffer">${message}</p><div class="card-controls"><button data-action="attend" aria-label="Mark attended for ${esc(s.name)}">✓ Attended</button><button data-action="miss" aria-label="Mark missed for ${esc(s.name)}">− Missed</button><button data-action="edit" aria-label="Edit ${esc(s.name)}">Edit ↗</button></div></article>`;
+  )}</span><span class="status">${labels[m.status]}</span></div><h3>${esc(s.name)}</h3><div class="attendance-num">${m.percent === null ? "–" : m.percent.toFixed(1)}<small>${s.total ? "%" : ""}</small></div><p class="class-count">${s.attended} attended / ${s.total} held${s.target ? ` · own target ${t}%` : ""}</p><div class="meter" role="img" aria-label="${pct(m.percent)}; target ${t}%"><div class="meter-fill" style="width:${m.percent || 0}%"></div></div><p class="buffer">${message}</p><div class="card-controls"><button data-action="attend" aria-label="Mark attended for ${esc(s.name)}">✓ Attended</button><button data-action="miss" aria-label="Mark missed for ${esc(s.name)}">− Missed</button><button data-action="edit" aria-label="Edit ${esc(s.name)}">Edit ↗</button></div></article>`;
 }
 function render() {
   document.documentElement.style.setProperty("--threshold", state.target + "%");
@@ -178,7 +189,7 @@ function render() {
   $("#demo-banner").hidden = !state.demo;
   $("#stat-count").textContent = state.subjects.length;
   const ms = state.subjects.map((s) =>
-    summary(s.attended, s.total, state.target),
+    summary(s.attended, s.total, targetOf(s)),
   );
   $("#stat-safe").innerHTML =
     `${ms.filter((m) => m.eligible).length}<span class="unit"> / ${ms.length}</span>`;
@@ -200,10 +211,11 @@ function renderPlan() {
   $("#plan-rows").innerHTML =
     state.subjects
       .map((s) => {
-        const all = project(s.attended, s.total, s.weekly, 0, state.weeks),
+        const t = targetOf(s),
+          all = project(s.attended, s.total, s.weekly, 0, state.weeks),
           plan = project(s.attended, s.total, s.weekly, s.skips, state.weeks);
         function result(label, c) {
-          const m = summary(c.attended, c.total, state.target);
+          const m = summary(c.attended, c.total, t);
           if (label === "Your plan" && m.status === "danger") below++;
           return `<div class="project-result ${m.status === "danger" ? "below" : ""}"><span>${label}</span><strong>${pct(m.percent)}${m.status === "danger" ? " · below" : ""}</strong><span class="mini-track"><span style="width:${m.percent || 0}%"></span></span><span>${c.attended}/${c.total} classes</span></div>`;
         }
@@ -213,8 +225,8 @@ function renderPlan() {
   $("#plan-summary").innerHTML = !state.subjects.length
     ? "Your future starts with your first subject."
     : below
-      ? `<strong class="bad">${below} ${below === 1 ? "subject" : "subjects"} below ${state.target}%</strong> at the end of this plan. Adjust your skips before making it real.`
-      : `<strong>No subject below ${state.target}%</strong> at the end of this plan. This does not guarantee staying above the target every week in between.`;
+      ? `<strong class="bad">${below} ${below === 1 ? "subject" : "subjects"} below ${below === 1 ? "its target" : "their targets"}</strong> at the end of this plan. Adjust your skips before making it real.`
+      : `<strong>No subject below its target</strong> at the end of this plan. This does not guarantee staying above the target every week in between.`;
 }
 function openForm(id = null) {
   editing = id;
@@ -226,6 +238,7 @@ function openForm(id = null) {
   $("#attended").value = s ? s.attended : 0;
   $("#total").value = s ? s.total : 0;
   $("#weekly").value = s ? s.weekly : 3;
+  $("#subject-target").value = s && s.target ? s.target : "";
   $(".delete-subject")?.remove();
   if (s) {
     const b = document.createElement("button");
@@ -256,17 +269,23 @@ $("#subject-form").onsubmit = (e) => {
   const name = $("#subject-name").value.trim(),
     attended = Number($("#attended").value),
     total = Number($("#total").value),
-    weekly = Number($("#weekly").value);
+    weekly = Number($("#weekly").value),
+    targetRaw = $("#subject-target").value.trim(),
+    target = targetRaw === "" ? null : Number(targetRaw);
   if (
     !name ||
     !validCounts(attended, total) ||
     total > 100000 ||
     !Number.isInteger(weekly) ||
     weekly < 0 ||
-    weekly > 30
+    weekly > 30 ||
+    !(
+      target === null ||
+      (Number.isInteger(target) && target >= 1 && target <= 100)
+    )
   ) {
     $("#form-error").textContent =
-      "Use whole numbers. Attended cannot exceed total. Counts must be 0–100,000; weekly classes 0–30.";
+      "Use whole numbers. Attended cannot exceed total. Counts must be 0–100,000; weekly classes 0–30; own target 1–100 or empty.";
     return;
   }
   remember();
@@ -280,6 +299,7 @@ $("#subject-form").onsubmit = (e) => {
       total,
       weekly,
       skips: old ? Math.min(old.skips, weekly) : 0,
+      target,
     };
   if (old) state.subjects[state.subjects.indexOf(old)] = s;
   else state.subjects.push(s);

@@ -11,6 +11,7 @@ An attendance planner for any student, any school, and any required percentage. 
 ## What it does
 
 - **Your target, your rule.** Set any whole-number requirement from 1% to 100%. Starts at 75%.
+- **One target per subject, if you need it.** Leave a subject on the page target, or give it its own, so a lab at 80% can sit next to a theory course at 75%.
 - **Subject-by-subject tracking.** Add, edit or delete subjects with attended and held class counts.
 - **Exact skip allowance.** See the maximum number of consecutive upcoming classes you can miss without going below your target.
 - **Recovery plan.** If you're below the target, see the minimum number of consecutive classes to attend.
